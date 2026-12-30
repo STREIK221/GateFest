@@ -174,3 +174,41 @@ def test_preview(client, monkeypatch):
     with pytest.raises(HTTPException) as error:
         generate(main.engine, True)
     assert error.value.status_code == 503
+
+
+def test_dashboard(client, tmp_path, monkeypatch):
+    from . import bootstrap
+
+    monkeypatch.setattr(bootstrap, "engine", main.engine)
+    path = tmp_path / "admin"
+    assert bootstrap.provision(path)
+    assert not bootstrap.provision(path)
+    assert path.stat().st_mode & 0o077 == 0
+    email, password = path.read_text().splitlines()
+    assert client.get("/api/admin/overview").status_code == 401
+    client.post(
+        "/api/login", json={"email": email, "password": password}
+    ).raise_for_status()
+    f = {
+        "name": "GateFest",
+        "first_day": "2027-03-01",
+        "last_day": "2027-03-02",
+        "opens": 540,
+        "closes": 1200,
+    }
+    assert (
+        client.put("/api/admin/festival", json=f | {"opens": 1300}).status_code == 422
+    )
+    client.put("/api/admin/festival", json=f).raise_for_status()
+    assert client.get("/api/festival").json()["timezone"] == "Europe/Moscow"
+    client.post(
+        "/api/admin/venues",
+        json={"name": "Зал", "capacity": 30, "windows": [[540, 720]]},
+    ).raise_for_status()
+    assert client.get("/api/admin/overview").json()["venues"] == 1
+    assert (
+        client.put(
+            "/api/admin/festival", json=f | {"first_day": "2027-02-28"}
+        ).status_code
+        == 409
+    )

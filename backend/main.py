@@ -2,6 +2,8 @@ import hashlib
 import os
 import secrets
 import time
+from datetime import date
+from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
 
@@ -10,14 +12,18 @@ from argon2.exceptions import VerifyMismatchError
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from .booking import book, cancel_event, program
 from .db import (
     engine,
     events,
+    festival,
+    registrations,
     resources,
     sessions,
     slots,
@@ -319,3 +325,95 @@ def reschedule(key: int, data: Move):
     with write(engine) as c:
         move(c, key, data.model_dump())
     return {"id": key}
+
+
+class Festival(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=100)
+    first_day: date
+    last_day: date
+    opens: int = Field(ge=0, lt=1440)
+    closes: int = Field(gt=0, le=1440)
+
+
+@app.get("/api/festival")
+def settings():
+    with engine.connect() as c:
+        return dict(c.execute(select(festival)).mappings().first() or {})
+
+
+@app.put("/api/admin/festival", dependencies=[Depends(organizer)])
+def configure(data: Festival):
+    if (
+        data.opens >= data.closes
+        or not 0 <= (data.last_day - data.first_day).days < 365
+    ):
+        raise HTTPException(422, "Проверьте часы работы и даты (до 365 дней)")
+    values = data.model_dump(mode="json")
+    with write(engine) as c:
+        old = c.scalar(select(festival.c.first_day))
+        if (
+            old
+            and old != values["first_day"]
+            and any(
+                c.scalar(select(t.c.id).limit(1))
+                for t in (events, speakers, resources, venues)
+            )
+        ):
+            raise HTTPException(
+                409,
+                "Начальная дата определяет все окна доступности. Измените её до заполнения справочников.",
+            )
+        c.execute(
+            insert(festival)
+            .values(id=1, timezone="Europe/Moscow", **values)
+            .on_conflict_do_update(index_elements=["id"], set_=values)
+        )
+        if c.scalar(select(slots.c.id).limit(1)):
+            p, existing = snapshot(c)
+            verify(p, [plain(x) for x in existing])
+    return values
+
+
+@app.get("/api/admin/overview", dependencies=[Depends(organizer)])
+def overview():
+    with engine.connect() as c:
+        c.exec_driver_sql("BEGIN")
+        published = program(c)
+        active = list(c.scalars(select(events.c.id).where(events.c.status == "ACTIVE")))
+        people = [
+            dict(x)
+            for x in c.execute(
+                select(
+                    users.c.name,
+                    events.c.name.label("event"),
+                    registrations.c.created,
+                    registrations.c.event_id,
+                )
+                .select_from(registrations.join(users).join(events))
+                .where(registrations.c.status == "BOOKED")
+                .order_by(registrations.c.created.desc())
+            ).mappings()
+        ]
+        missing = len(active) - len(published)
+        return {
+            "events": len(active),
+            "venues": len(list(c.scalars(select(venues.c.id)))),
+            "booked": len(people),
+            "free": sum(x["free"] for x in published),
+            "missing": missing,
+            "people": people,
+            "slots": [dict(s) for s in c.execute(select(slots)).mappings()],
+            "state": "Нет активных событий"
+            if not active
+            else "Не опубликовано"
+            if not published
+            else "Частичное расписание"
+            if missing
+            else "Полное расписание",
+        }
+
+
+dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+if dist.is_dir():
+    app.mount("/", StaticFiles(directory=dist, html=True))
