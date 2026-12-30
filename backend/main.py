@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, OperationalError
 
+from .booking import book, cancel_event, program
 from .db import (
     engine,
     events,
@@ -259,3 +260,34 @@ crud(venues, Venue, slots.c.venue_id)
 crud(speakers, Speaker, events.c.speaker_id)
 crud(resources, Item, slots.c.resource_id)
 crud(events, Event, slots.c.event_id)
+
+User = Annotated[dict, Depends(current)]
+
+
+@app.get("/api/program")
+def public_program():
+    with engine.connect() as c:
+        return program(c)
+
+
+@app.get("/api/mine")
+def mine(user: User):
+    with engine.connect() as c:
+        return program(c, user["id"])
+
+
+@app.post("/api/book/{key}")
+def register_event(key: int, user: User):
+    return book(engine, user, key)
+
+
+@app.delete("/api/book/{key}")
+def withdraw(key: int, user: User):
+    return book(engine, user, key, True)
+
+
+@app.post("/api/admin/events/{key}/cancel", dependencies=[Depends(organizer)])
+def cancel(key: int):
+    with write(engine) as c:
+        cancel_event(c, key)
+    return {"status": "CANCELLED"}

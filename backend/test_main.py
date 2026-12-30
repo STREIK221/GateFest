@@ -79,3 +79,72 @@ def test_roles(client):
     assert client.delete("/api/admin/speakers/1").status_code == 409
     for name in ["events", "speakers", "resources", "venues"]:
         client.delete("/api/admin/" + name + "/1").raise_for_status()
+
+
+def test_booking(client):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from fastapi import HTTPException
+
+    from .booking import book, cancel_event
+
+    base = {"name": "Тест", "windows": [[0, 120]]}
+    people = []
+    for i in range(2):
+        creds = {"email": f"v{i}@example.org", "password": "only-for-test"}
+        people.append(
+            {
+                "role": "VISITOR",
+                "id": main.create_user(main.Signup(name="Тест", **creds)),
+            }
+        )
+    with db.write(main.engine) as c:
+        for i in (1, 2):
+            c.execute(db.venues.insert().values(**base, capacity=1))
+            c.execute(db.speakers.insert().values(**base, specialty="ИТ"))
+            c.execute(
+                db.events.insert().values(
+                    **base,
+                    speaker_id=i,
+                    description="",
+                    kind="Доклад",
+                    category="ИТ",
+                    audience=1,
+                    equipment=0,
+                    duration=30,
+                    status="ACTIVE",
+                )
+            )
+            c.execute(
+                db.slots.insert().values(
+                    event_id=i, venue_id=i, start=0, end=30, version=1
+                )
+            )
+    barrier = Barrier(2)
+
+    def race(person):
+        barrier.wait()
+        try:
+            return book(main.engine, person, 1)["status"]
+        except HTTPException as e:
+            return e.detail
+
+    with ThreadPoolExecutor(2) as pool:
+        result = list(pool.map(race, people))
+    assert sorted(result) == ["BOOKED", "Свободных мест нет"]
+    creds["email"] = f"v{result.index('BOOKED')}@example.org"
+    client.post("/api/login", json=creds).raise_for_status()
+    assert client.get("/api/program").json()[0]["free"] == 0
+    assert client.post("/api/book/1").json()["detail"] == "Вы уже записаны"
+    assert client.post("/api/book/2").status_code == 409
+    client.delete("/api/book/1").raise_for_status()
+    client.post("/api/book/1").raise_for_status()
+    client.post("/api/logout").raise_for_status()
+    client.post("/api/login", json=creds).raise_for_status()
+    assert client.get("/api/mine").json()[0]["id"] == 1
+    with db.write(main.engine) as c:
+        cancel_event(c, 1)
+    assert client.get("/api/mine").json()[0]["status"] == "CANCELLED"
+    assert len(client.get("/api/program").json()) == 1
+    assert client.post("/api/book/1").status_code == 409
