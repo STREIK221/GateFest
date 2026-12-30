@@ -1,0 +1,9 @@
+digraph process {
+ graph[rankdir=LR,compound=true,bgcolor="white",nodesep=.35]
+ node[shape=box,style=rounded,fontname="Arial",fontsize=13,margin=.15]
+ edge[fontname="Arial",fontsize=11]
+ subgraph cluster_org {label="Организатор"; start[shape=circle,label="",width=.28]; setup[label="Задать окна"]; start->setup; approve[label="Подтвердить\nпубликацию"]; }
+ subgraph cluster_app {label="GateFest";calc[label="Рассчитать"];check[label="Повторить расчёт\nи проверить"];valid[shape=diamond,label="Допуск?"];write[label="Сохранить\nназначения"];reject[label="Отклонить"]; stop[shape=circle,penwidth=3,label="",width=.28];check->valid; valid->write[label="да"];valid->reject[label="нет"];reject->stop}
+ subgraph cluster_guest {label="Посетитель";view[label="Открыть афишу"];finish[shape=circle,penwidth=3,label="",width=.28];view->finish}
+ setup->calc;calc->approve;approve->check;write->view
+}

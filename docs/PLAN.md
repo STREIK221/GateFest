@@ -33,3 +33,5 @@ backend/scheduling.py читает согласованный снимок, сч
 Локальная сборка .local-build на порту 8138 создана Codex, не OpenCode. scripts/check-boundary.sh проверяет исключение агентных файлов из исходников. 3 теста backend/agent_contract.py запускаются отдельно внутри сборки.
 
 Этап 7. scripts/bench.py и data/results проверены с локальным валидатором. Повторить после генерации OpenCode.
+
+Часть 7. docs/GateFest.pdf создан из report.html, 9 страниц. Диаграммы DOT и SVG. Сценарий в DEMO_SCRIPT.md. На 8138 прошёл frontend/assembled.spec.js. Для итоговой записи повторить на Debian.

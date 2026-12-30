@@ -1,0 +1,6 @@
+digraph flow{
+node[shape=box,fontname="Arial",margin=.1,color="#4632bf"]
+edge[fontname="Arial",fontsize=11]
+begin[shape=oval,label="Снимок БД"];options[label="Пересечь окна, отсеять малые залы"];order[label="Выбрать порядок событий"]; next[shape=diamond,label="Есть событие и бюджет?"];test[shape=diamond,label="Есть свободный интервал?"];place[label="Выбрать и занять"];skip[label="Пропустить"];done[shape=diamond,label="Три прохода?"];score[label="Минимум пропусков, затем Q"];validation[shape=diamond,label="Аудит и снимок верны?"];end[shape=oval,label="Полное или частичное расписание"];fail[shape=oval,label="Отказ без изменения БД"]
+begin->options->order->next;next->test[label="да"];test->place[label="да"];test->skip[label="нет"];place->next;skip->next;next->done[label="нет"];done->options[label="нет"];done->score[label="да"];score->validation;validation->fail[label="нет"];validation->end[label="да"]
+}

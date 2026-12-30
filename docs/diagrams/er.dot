@@ -1,0 +1,18 @@
+digraph ER {graph[rankdir=LR,nodesep=.18,ranksep=.6];node[shape=record,fontname="Arial",fontsize=12,color="#4935bb"];edge[fontsize=10];
+festival [label="{festival|PK id\lname\lfirst_day\llast_day\ltimezone\lopens\lcloses\l}"];
+resources [label="{resources|PK id\lname\lwindows\l}"];
+speakers [label="{speakers|PK id\lname\lwindows\lspecialty\l}"];
+users [label="{users|PK id\lname\lemail\lpassword_hash\lrole\l}"];
+venues [label="{venues|PK id\lname\lwindows\lcapacity\l}"];
+speakers->events [dir=none,taillabel="1",headlabel="0..*",labeldistance=1.6];
+events [label="{events|PK id\lname\lwindows\ldescription\lkind\lcategory\lduration\laudience\lequipment\lFK speaker_id\lstatus\l}"];
+users->sessions [dir=none,taillabel="1",headlabel="0..*",labeldistance=1.6];
+sessions [label="{sessions|PK id\lFK user_id\ldigest\lexpires\l}"];
+users->registrations [dir=none,taillabel="1",headlabel="0..*",labeldistance=1.6];
+events->registrations [dir=none,taillabel="1",headlabel="0..*",labeldistance=1.6];
+registrations [label="{registrations|PK id\lFK user_id\lFK event_id\lstatus\lcreated\l}"];
+events->slots [dir=none,taillabel="1",headlabel="0..1",labeldistance=1.6];
+venues->slots [dir=none,taillabel="1",headlabel="0..*",labeldistance=1.6];
+resources->slots [dir=none,taillabel="0..1",headlabel="0..*",labeldistance=1.6];
+slots [label="{slots|PK id\lFK event_id\lFK venue_id\lFK resource_id ?\lstart\lend\lversion\l}"];
+}

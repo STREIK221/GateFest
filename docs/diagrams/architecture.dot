@@ -1,0 +1,8 @@
+digraph component{
+graph[rankdir=TB,ranksep=.65]
+node[shape=box,fontname="Arial",margin=.18,color="#4632bf"]
+edge[fontname="Arial",fontsize=12]
+react[label="«component»\nReact / App"]; fast[label="«component»\nFastAPI / main"];book[label="«component»\nbooking"]; schedule[label="«component»\nscheduling"]; plan[label="«component»\nplanner"];audit[label="«component»\nconflicts"];db[label="«component»\ndb / SQLAlchemy"];sqlite[shape=cylinder,label="SQLite"];
+edge[style=dashed,arrowhead=open]
+react->fast[label=" HTTP / JSON"];fast->book[label=" book"];fast->schedule[label=" generate, move"];schedule->plan[label=" compare"];schedule->audit[label=" audit"];book->db[label=" write"];schedule->db;fast->db;db->sqlite[label=" транзакции"]
+}
