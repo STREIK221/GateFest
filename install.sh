@@ -3,7 +3,7 @@ set -Eeuo pipefail
 umask 077
 trap 'rc=$?; echo "Установка прервана, строка $LINENO, код $rc, прошло $SECONDS с. После устранения причины повторите bash install.sh" >&2; exit "$rc"' ERR
 repo='https://github.com/STREIK221/GateFest.git'
-revision='55e5da5bb7de439191a61caf1062e5c5441c114d'
+revision='9aa517893b6156d6093da62c0951f1d497162857'
 if [[ ! "$repo" =~ ^https:// || ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
  echo "Не собран релиз. Требуются опубликованные HTTPS-репозиторий и SHA исходников." >&2
  exit 2
