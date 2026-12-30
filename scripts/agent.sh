@@ -12,14 +12,22 @@ cp scripts/bench.py "$work/src/scripts/"
 files=(backend/demo.py backend/conflicts.py frontend/src/Unplaced.tsx frontend/src/Schedule.tsx)
 for f in "${files[@]}"; do test ! -e "$root/$f" || exit 1; done
 cat > "$work/src/opencode.json" <<'JSON'
-{"permission":{"*":"deny","read":{"*":"allow","*.env":"deny"},"glob":"allow","grep":"allow","skill":"allow","external_directory":"deny","edit":{"*":"deny","backend/demo.py":"allow","backend/conflicts.py":"allow","frontend/src/Unplaced.tsx":"allow","frontend/src/Schedule.tsx":"allow"}}}
+{"$schema":"https://opencode.ai/config.json","permission":{"*":"deny","read":{"*":"allow","*.env":"deny"},"glob":"allow","grep":"allow","skill":"allow","external_directory":"deny","edit":{"*":"deny","backend/demo.py":"allow","backend/conflicts.py":"allow","frontend/src/Unplaced.tsx":"allow","frontend/src/Schedule.tsx":"allow"}}}
 JSON
 cd "$work/src"
 git init -q
 git add .
+git -c user.email=build@example.test -c user.name=GateFest commit -qm baseline
 cli(){
  exec env -i HOME="$work/home" PATH="/usr/bin:/bin" LANG=C.UTF-8 XDG_CONFIG_HOME="$work/home/config" XDG_DATA_HOME="$work/home/data" XDG_CACHE_HOME="$work/home/cache" timeout -k 5 1200 "$root/.tools/node_modules/.bin/opencode" "$@"
 }
+(cli debug skill) > "$work/skills.json"
+python - "$work/skills.json" <<'PYTHON'
+import json,sys
+found={skill["name"] for skill in json.load(open(sys.argv[1]))}
+missing={"schedule-ui","demo-data","schedule-conflicts"}-found
+if missing:raise SystemExit(f"Не найдены навыки: {sorted(missing)}")
+PYTHON
 unset model
 (cli models opencode) > "$work/models"
 for name in deepseek-v4.1-flash-free mimo-v2.6-flash-free nemotron-3.5-lightning-free beam-free flint-40b-free glm-5.3-flash-free iceman-free inkling-2-small-free longcat-2.5-free minimax-m3.1-flash-free nemotron-3.5-super-vl-free; do
@@ -40,6 +48,9 @@ while kill -0 "$job" 2>/dev/null; do
  sleep 2
 done
 wait "$job"
-git diff --exit-code --quiet
+git diff HEAD --exit-code --quiet
+for file in $(git ls-files --others --exclude-standard); do
+ case "$file" in backend/demo.py|backend/conflicts.py|frontend/src/Schedule.tsx|frontend/src/Unplaced.tsx) ;; *) echo "Посторонний файл: $file" >&2; exit 1 ;; esac
+done
 for f in "${files[@]}"; do test -s "$f" && test ! -L "$f" || exit 1; done
 for f in "${files[@]}"; do install -m 600 "$f" "$root/$f"; done

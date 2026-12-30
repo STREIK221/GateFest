@@ -1,0 +1,34 @@
+13.7
+2
+Mem:            3918         198        3764           0          56        3720
+vda    254:0    0   15G  0 disk 
+/dev/vda3       13675568 641584  12317492   5% /
+807f9116ba49b6defc93391851c7baa62c9b23d0e13e3fd293877c6391c9c993  install.sh
+1/5 · Системные зависимости
+3/5 · Генерация OpenCode
+opencode/deepseek-v4.1-flash-free
+Журнал OpenCode: /home/tester/gatefest/build.Xh510TBm/.agent.A938HUEB/run.log
+OpenCode: Free usage limit reached. Повторите после восстановления бесплатной квоты.
+Установка прервана, строка 33, код 75, прошло 143 с. После устранения причины повторите bash install.sh
+real	2m23.016s
+RESULT=75
+803
+/dev/vda3       13675568 3118644   9840432  25% /
+13.7
+v20.19.2
+Python 3.13.5
+opencode/deepseek-v4.1-flash-free
+1.19.6
+CHECKS=0
+✓ built in 100ms
+  ✓  2 ui.spec.js:9:1 › Кабинет и афиша (1.6s)
+  1 skipped
+  1 passed (2.8s)
+No new upgrade operations detected.
+8 passed, 1 warning in 0.97s
+    "name": "schedule-ui",
+    "name": "demo-data",
+    "name": "schedule-conflicts",
+SERVICE_OK
+opencode/deepseek-v4.1-flash-free
+SKILLS_OK
