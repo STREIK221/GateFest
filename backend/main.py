@@ -26,6 +26,7 @@ from .db import (
     venues,
     write,
 )
+from .scheduling import generate, move, plain, snapshot, verify
 
 app = FastAPI()
 hasher = PasswordHasher()
@@ -238,14 +239,22 @@ def crud(table, schema, link):
     @app.put(path + "/{key}", dependencies=auth)
     def change(key: int, data: schema):
         with write(engine) as c:
-            if c.scalar(select(slots.c.id).join(events).where(link == key).limit(1)):
-                raise HTTPException(
-                    409, "Изменение затрагивает опубликованное расписание"
-                )
+            linked = c.scalar(
+                select(slots.c.id).join(events).where(link == key).limit(1)
+            )
+            if (
+                table is events
+                and c.scalar(select(events.c.status).where(events.c.id == key))
+                == "CANCELLED"
+            ):
+                raise HTTPException(409, "Отменённое событие нельзя открыть повторно")
             if not c.execute(
                 table.update().where(table.c.id == key).values(**data.model_dump())
             ).rowcount:
                 raise HTTPException(404, "Запись не найдена")
+            if linked:
+                p, old = snapshot(c)
+                verify(p, [plain(x) for x in old])
             return {"id": key}
 
     @app.delete(path + "/{key}", dependencies=auth)
@@ -291,3 +300,22 @@ def cancel(key: int):
     with write(engine) as c:
         cancel_event(c, key)
     return {"status": "CANCELLED"}
+
+
+class Move(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    start: int = Field(ge=0)
+    venue_id: int = Field(gt=0)
+    resource_id: int | None = None
+
+
+@app.post("/api/admin/generate", dependencies=[Depends(organizer)])
+def build(publish: bool = False):
+    return generate(engine, publish)
+
+
+@app.put("/api/admin/slots/{key}", dependencies=[Depends(organizer)])
+def reschedule(key: int, data: Move):
+    with write(engine) as c:
+        move(c, key, data.model_dump())
+    return {"id": key}

@@ -148,3 +148,29 @@ def test_booking(client):
     assert client.get("/api/mine").json()[0]["status"] == "CANCELLED"
     assert len(client.get("/api/program").json()) == 1
     assert client.post("/api/book/1").status_code == 409
+
+
+def test_preview(client, monkeypatch):
+    import sys
+
+    from fastapi import HTTPException
+
+    from .scheduling import generate
+
+    with db.write(main.engine) as c:
+        c.execute(
+            db.festival.insert().values(
+                id=1,
+                name="Тест",
+                first_day="2027-01-01",
+                last_day="2027-01-01",
+                opens=540,
+                closes=900,
+                timezone="Europe/Moscow",
+            )
+        )
+    assert not generate(main.engine, False)["published"]
+    monkeypatch.setitem(sys.modules, "backend.conflicts", None)
+    with pytest.raises(HTTPException) as error:
+        generate(main.engine, True)
+    assert error.value.status_code == 503
