@@ -1,6 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-test.use({ channel: process.env.CHROME_CHANNEL || "chrome" });
+test.use(
+  process.env.CHROMIUM
+    ? { launchOptions: { executablePath: process.env.CHROMIUM } }
+    : { channel: "chrome" },
+);
 test("Публикация, календарь и запись", async ({ page }) => {
   test.skip(!process.env.ASSEMBLED);
   const [email, password] = readFileSync(
@@ -52,6 +56,15 @@ test("Публикация, календарь и запись", async ({ page }
         ? 1
         : 0,
     );
+  for (const width of [768, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+    await page.screenshot({
+      path: "../docs/screens/filtered-" + width + ".png",
+    });
+  }
   await button("Выйти");
   await button("Войти");
   await button("Зарегистрироваться");

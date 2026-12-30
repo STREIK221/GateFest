@@ -1,6 +1,10 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-test.use({ channel: "chrome" });
+test.use(
+  process.env.CHROMIUM
+    ? { launchOptions: { executablePath: process.env.CHROMIUM } }
+    : { channel: "chrome" },
+);
 const url = "http://127.0.0.1:" + process.env.QA_PORT;
 test("Кабинет и афиша", async ({ page }) => {
   const [email, password] = readFileSync(

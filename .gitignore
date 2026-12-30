@@ -9,3 +9,5 @@ dist/
 .qa/
 test-results/
 .local-build/
+.tools/
+.agent.*/
