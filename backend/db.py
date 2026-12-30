@@ -1,18 +1,19 @@
 import os
+from contextlib import contextmanager
+
 from sqlalchemy import (
+    JSON,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    UniqueConstraint,
     create_engine,
     event,
-    MetaData,
-    Table,
-    Column,
-    Integer,
-    String,
-    ForeignKey,
-    CheckConstraint,
-    UniqueConstraint,
-    JSON,
 )
-from contextlib import contextmanager
 
 metadata = MetaData()
 
@@ -115,7 +116,6 @@ engine = database(os.getenv("DATABASE_URL", "sqlite:///gatefest.db"))
 
 @contextmanager
 def write(db):
-    with db.connect() as c:
-        with c.begin():
-            c.exec_driver_sql("BEGIN IMMEDIATE")
-            yield c
+    with db.connect() as c, c.begin():
+        c.exec_driver_sql("BEGIN IMMEDIATE")
+        yield c
