@@ -18,16 +18,28 @@ cd "$work/src"
 git init -q
 git add .
 cli(){
- env -i HOME="$work/home" PATH="/usr/bin:/bin" LANG=C.UTF-8 XDG_CONFIG_HOME="$work/home/config" XDG_DATA_HOME="$work/home/data" XDG_CACHE_HOME="$work/home/cache" timeout 1200 "$root/.tools/node_modules/.bin/opencode" "$@"
+ exec env -i HOME="$work/home" PATH="/usr/bin:/bin" LANG=C.UTF-8 XDG_CONFIG_HOME="$work/home/config" XDG_DATA_HOME="$work/home/data" XDG_CACHE_HOME="$work/home/cache" timeout -k 5 1200 "$root/.tools/node_modules/.bin/opencode" "$@"
 }
-cli models opencode > "$work/models"
+unset model
+(cli models opencode) > "$work/models"
 for name in deepseek-v4.1-flash-free mimo-v2.6-flash-free nemotron-3.5-lightning-free beam-free flint-40b-free glm-5.3-flash-free iceman-free inkling-2-small-free longcat-2.5-free minimax-m3.1-flash-free nemotron-3.5-super-vl-free; do
  if grep -Fxq "opencode/$name" "$work/models"; then model="opencode/$name"; break; fi
 done
 echo "${model:?Нет доступной модели из списка ТЗ}" | tee "$work/model"
 echo "Журнал OpenCode: $work/run.log"
-cli run --model "$model" "$(cat "$root/docs/OPENCODE_PROMPT.md")" > "$work/run.log" 2>&1
-git status --short --untracked-files=all > "$work/changes"
+trap 'git status --short --untracked-files=all > "$work/changes"' EXIT
+cli run --model "$model" "$(cat "$root/docs/OPENCODE_PROMPT.md")" > "$work/run.log" 2>&1 &
+job=$!
+while kill -0 "$job" 2>/dev/null; do
+ if grep -F 'small=false' "$work/home/data/opencode/log/opencode.log" 2>/dev/null | grep -F 'Free usage limit reached' >/dev/null; then
+   echo 'OpenCode: Free usage limit reached. Повторите после восстановления бесплатной квоты.' | tee -a "$work/run.log" >&2
+   kill -TERM "$job" 2>/dev/null || true
+   wait "$job" || true
+   exit 75
+ fi
+ sleep 2
+done
+wait "$job"
 git diff --exit-code --quiet
 for f in "${files[@]}"; do test -s "$f" && test ! -L "$f" || exit 1; done
 for f in "${files[@]}"; do install -m 600 "$f" "$root/$f"; done

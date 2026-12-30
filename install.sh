@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-trap 'echo "Установка прервана, строка $LINENO. После устранения причины повторите bash install.sh" >&2' ERR
+trap 'rc=$?; echo "Установка прервана, строка $LINENO, код $rc, прошло $SECONDS с. После устранения причины повторите bash install.sh" >&2; exit "$rc"' ERR
 repo=''
 revision=''
 if [[ ! "$repo" =~ ^https:// || ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
