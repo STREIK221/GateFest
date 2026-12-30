@@ -18,7 +18,13 @@ import {
 import "./style.css";
 
 type Row = Record<string, any>;
+const plugins = import.meta.glob<{
+  default: import("react").ComponentType<Row>;
+}>(["./Schedule.tsx", "./Unplaced.tsx"], { eager: true });
+const Schedule = plugins["./Schedule.tsx"]?.default;
+const Unplaced = plugins["./Unplaced.tsx"]?.default;
 const nav = [
+  ...(Schedule ? [["schedule", "Расписание", Calendar] as const] : []),
   ["overview", "Обзор", House],
   ["events", "Мероприятия", Calendar],
   ["venues", "Площадки", MapPin],
@@ -45,7 +51,9 @@ async function api(path: string, method = "GET", body?: Row) {
     throw Error(
       typeof data.detail === "string"
         ? data.detail
-        : JSON.stringify(data.detail),
+        : Array.isArray(data.detail)
+          ? data.detail.map((v: Row) => v.message || v.code).join(" · ")
+          : JSON.stringify(data.detail),
     );
   return data;
 }
@@ -414,7 +422,7 @@ function App() {
                 Рассчитать
               </button>
             ) : (
-              !["settings", "people"].includes(page) && (
+              !["settings", "people", "schedule"].includes(page) && (
                 <button
                   className="primary"
                   onClick={() =>
@@ -447,6 +455,13 @@ function App() {
               {result && (
                 <section>
                   <h2>Предварительный расчёт</h2>
+                  <p>
+                    Выбрано — {names[result.best.mode]}.{" "}
+                    {result.best.unplaced_events.length
+                      ? "Частичный результат"
+                      : "Все события размещены"}
+                  </p>
+                  {Unplaced && <Unplaced result={result} data={data} />}
                   {result.runs.map((r: Row) => (
                     <p key={r.mode}>
                       {names[r.mode]} · {r.assignments.length} из {o.events} · Q
@@ -469,7 +484,9 @@ function App() {
               )}
             </>
           )}
-          {page === "settings" ? (
+          {page === "schedule" && Schedule ? (
+            <Schedule data={data} date={date} />
+          ) : page === "settings" ? (
             <form onSubmit={submit}>
               {field("Название", "name", "text", f.name || "GateFest")}
               {field("Первый день", "first_day", "date", f.first_day)}

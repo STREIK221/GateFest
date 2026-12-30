@@ -68,14 +68,19 @@ def generate(engine, publish):
         c.exec_driver_sql("BEGIN")
         p, old = snapshot(c)
     result = compare(p)
+    try:
+        agent = import_module("backend.conflicts")
+    except ModuleNotFoundError as e:
+        if e.name != "backend.conflicts":
+            raise
+        agent = None
+    if agent:
+        for run in result["runs"]:
+            run["violations"] = agent.audit(p, run["assignments"])
+        best = result["best"]
+        best["reasons"] = agent.explain(p, best["assignments"], best["unplaced_events"])
     if publish:
         verify(p, result["best"]["assignments"])
-        for run in result["runs"]:
-            if run is not result["best"]:
-                # Alternative runs are never persisted.
-                run["violations"] = import_module("backend.conflicts").audit(
-                    p, run["assignments"]
-                )
         with write(engine) as c:
             if snapshot(c) != (p, old):
                 raise HTTPException(409, "Данные изменились, повторите расчёт")
